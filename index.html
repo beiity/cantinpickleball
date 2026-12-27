@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sổ bán hàng - Căn tin pickleball</title>
+<meta name="claude:search" content="Sổ quản lý hàng hóa cho tiệm tạp hóa. Thêm mặt hàng và giá, ghi nhập, bán, bớt trong ngày, xem lịch sử và tổng tiền bán mỗi ngày.">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbfcfe;--ink:#14224a;--blue:#2447c4;--rule:#c9d6ee;--red:#b4233c;--card:#fff;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1628;--ink:#e6ecfb;--blue:#8fa9ff;--rule:#2b3a60;--red:#ff8a9b;--card:#162038;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1628;--ink:#e6ecfb;--blue:#8fa9ff;--rule:#2b3a60;--red:#ff8a9b;--card:#162038;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+h1{font-size:24px;margin:0}h2{font-size:17px;margin:24px 0 8px}
+input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:8px;min-width:0}
+button{cursor:pointer;font-weight:600}button.p{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1 1 140px}.newrow{display:grid;grid-template-columns:minmax(0,1fr) 68px 76px auto;gap:6px}.newrow input,.newrow button{width:100%}.num{width:92px}
+.total{border-block:3px double var(--red);padding:10px 0;margin:12px 0}
+.total b{display:block;font-size:24px;color:var(--red)}
+.item{border-bottom:1px solid var(--rule);padding:12px 0}
+.item header{display:flex;justify-content:space-between;gap:8px}
+.muted{opacity:.7;font-size:13px}
+nav{display:flex;gap:4px;margin-top:12px}nav button{flex:1}nav button[aria-selected=true]{color:var(--blue);border-bottom:3px solid var(--blue)}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--rule);padding:6px 4px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
+#msg{color:var(--red);min-height:22px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<div class="row"><h1 class="grow">Căn tin pickleball</h1><input type="date" id="date" aria-label="Ngày"></div>
+<div id="msg" role="status">Đang mở sổ…</div>
+<nav role="tablist"><button data-tab="ban">Hàng hóa</button><button data-tab="su">Lịch sử</button><button data-tab="tk">Tiền bán</button></nav>
+
+<section id="ban">
+<h2>Thêm mặt hàng mới</h2>
+<div class="newrow"><input id="nName" placeholder="Tên hàng" aria-label="Tên hàng"><input id="nPrice" inputmode="decimal" placeholder="Giá" aria-label="Giá (nghìn đồng)"><input id="nQty" inputmode="numeric" placeholder="Số lấy" aria-label="Số lấy"><button class="p" id="add">Thêm</button></div>
+<p class="muted">Giá tính theo nghìn đồng như trong vở: gõ 30 là 30.000 ₫.</p>
+<input id="find" placeholder="Tìm mặt hàng" style="width:100%">
+<div id="list"></div>
+</section>
+<section id="su" hidden><h2>Lịch sử trong ngày</h2><div id="hist"></div></section>
+<section id="tk" hidden>
+<div class="total">Tiền hàng bán trong ngày<b id="total">0 ₫</b></div><div class="wrap" id="sum"></div>
+<h2>Đối chiếu tiền (nghìn đồng)</h2>
+<div class="row"><label class="grow">Thu khác<br><input id="extra" inputmode="decimal" style="width:100%"></label><label class="grow">Tiền thực đếm<br><input id="cash" inputmode="decimal" style="width:100%"></label></div>
+<p id="diff"></p>
+<h2>Các ngày đã bán</h2><div class="wrap" id="days"></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0"></script>
+<script src="config.js"></script>
+<script>
+async function supaDb(store){
+  const msg=t=>{document.querySelector('#msg').textContent=t};
+  if(!window.supabase||SUPABASE_URL.includes('DAN_')){msg('Chưa cấu hình: hãy điền URL và khóa vào file config.js.');return new Promise(()=>{})}
+  const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  if(!(await sb.auth.getSession()).data.session){
+    const box=document.createElement('div');
+    box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:20;display:grid;place-content:center;gap:8px;padding:24px';
+    box.innerHTML='<h2>Đăng nhập</h2><input type="email" placeholder="Email"><input type="password" placeholder="Mật khẩu"><button class="p">Đăng nhập</button><p></p>';
+    document.body.append(box);
+    const [email,pass]=box.querySelectorAll('input');
+    await new Promise(done=>box.querySelector('button').onclick=async()=>{
+      const {error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
+      if(error)box.querySelector('p').textContent='Sai email hoặc mật khẩu, hoặc mất mạng.';else{box.remove();done()}
+    });
+  }
+  const out=document.createElement('button');out.textContent='Đăng xuất';
+  out.onclick=async()=>{await sb.auth.signOut();location.reload()};
+  document.querySelector('main').append(out);
+  const me=await sb.from('members').select('store');
+  if(me.error||!me.data.some(m=>m.store===store||m.store==='*')){msg('Tài khoản này chưa được cấp quyền cho sổ này.');return new Promise(()=>{})}
+  const cache={},subs=[],meta={fromCache:false};
+  const emit=()=>subs.forEach(f=>f());
+  const load=async()=>{
+    const q=()=>sb.from('so').select('path,data').eq('store',store);
+    const [a,b]=await Promise.all([q().eq('path','shop/catalog'),q().like('path','days/%').order('path',{ascending:false}).limit(60)]);
+    if(a.error||b.error)throw a.error||b.error;
+    for(const r of [...a.data,...b.data])cache[r.path]=r.data;
+  };
+  await load().catch(e=>{msg('Không tải được sổ. Kiểm tra mạng rồi tải lại trang.');throw e});
+  sb.channel('so-'+store).on('postgres_changes',{event:'*',schema:'public',table:'so',filter:'store=eq.'+store},p=>{if(p.new.path){cache[p.new.path]=p.new.data;emit()}}).subscribe();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().then(emit,()=>{})});
+  const sub=f=>{subs.push(f);f()};
+  return {
+    doc:path=>({
+      set:async data=>{const {error}=await sb.from('so').upsert({store,path,data});if(error)throw error;cache[path]=data;emit()},
+      onSnapshot:cb=>sub(()=>cb({exists:path in cache,data:()=>cache[path],metadata:meta}))
+    }),
+    collection:()=>({orderBy:()=>({limit:n=>({onSnapshot:cb=>sub(()=>cb({metadata:meta,docs:Object.keys(cache).filter(k=>k.startsWith('days/')).sort().reverse().slice(0,n).map(k=>({id:k.slice(5),data:()=>cache[k]}))}))})})})
+  };
+}
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=k=>Math.round(k*1000).toLocaleString('vi-VN')+' ₫';
+const num=v=>{const s=String(v).trim().replace(',','.');return s===''?NaN:Number(s)};
+const localDay=()=>{const n=new Date();return [n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
+let today=localDay();
+let db,oldest='',items=[],days={},date=today,ready={c:false,d:false},dirty={},chain=Promise.resolve();
+const TYPE={carry:'Còn từ hôm trước',back:'Đem về',add:'Lấy thêm',sub:'Bỏ bớt',sold:'Bán',init:'Tồn đầu (bản cũ, không tính)',in:'Nhập (bản cũ, không tính)',out:'Bớt (bản cũ, không tính)'};
+const sign=t=>t==='add'||t==='sold'||t==='carry'?1:t==='sub'||t==='back'?-1:0;
+// Đầu ngày mới: số "Đem về" của ngày bán gần nhất được chuyển sang
+function carry(){
+  const k=Object.keys(days).filter(k=>k<date&&days[k].log.length).sort().pop();
+  if(!k)return [];
+  return items.map(i=>({i:i.id,n:i.name,t:'carry',q:days[k].log.reduce((a,e)=>a+(e.i===i.id&&e.t==='back'?e.q:0),0),p:i.price,at:0})).filter(e=>e.q>0);
+}
+const day=()=>{const d=days[date]||{date,log:[],extra:'',cash:''};return date>=today&&!d.log.length?{...d,log:carry()}:d};
+const ok=()=>ready.c&&ready.d;
+
+function save(path,data){
+  dirty[path]=(dirty[path]||0)+1;
+  const copy=JSON.parse(JSON.stringify(data));
+  chain=chain.then(()=>db.doc(path).set(copy))
+    .then(()=>{$('#msg').textContent=''},()=>{$('#msg').textContent='Chưa lưu được. Kiểm tra mạng, tải lại trang rồi xem lại mục vừa nhập.'})
+    .then(()=>{dirty[path]--});
+}
+const saveItems=()=>save('shop/catalog',{items});
+function saveDay(d){if(d.date>today){$('#msg').textContent='Ngày này chưa đến nên chỉ xem trước, chưa ghi được.';return}days[d.date]=d;save('days/'+d.date,d)}
+
+const qty=(d,id)=>d.log.reduce((a,e)=>a+(e.i===id?sign(e.t)*e.q:0),0);
+const revenue=(d,id)=>d.log.reduce((a,e)=>a+(!id||e.i===id?sign(e.t)*e.q*e.p:0),0);
+const formula=(d,id)=>d.log.filter(e=>e.i===id&&sign(e.t)).map((e,k)=>(sign(e.t)<0?' − ':k?' + ':'')+e.q).join('');
+
+function record(id,t,q){
+  if(!ok())return;
+  const it=items.find(x=>x.id===id),d=day();
+  if(!(q>0)){$('#msg').textContent='Nhập số lượng lớn hơn 0.';return}
+  if(sign(t)<0&&q>qty(d,id)){$('#msg').textContent=it.name+' hôm nay mới lấy '+qty(d,id)+', không bớt nhiều hơn được.';return}
+  $('#msg').textContent='';
+  saveDay({...d,log:[...d.log,{i:id,n:it.name,t,q,p:it.price,at:Date.now()}]});
+  render();
+}
+
+function drop(k,id){
+  const d=days[k];
+  if(d&&d.log.some(e=>e.i===id))saveDay({...d,log:d.log.filter(e=>e.i!==id)});
+}
+
+function render(){
+  const d=day(),f=$('#find').value.toLowerCase();
+  $('#total').textContent=money(revenue(d));
+  $('#add').disabled=!ok();
+  $('#list').innerHTML=items.filter(i=>i.name.toLowerCase().includes(f)).map(i=>`
+  <div class="item" data-id="${esc(i.id)}"><header><b>${esc(i.name)}</b><span>Bán <b>${qty(d,i.id)}</b></span></header>
+  <div class="muted">${formula(d,i.id)?formula(d,i.id)+' = '+qty(d,i.id)+', ':''}giá ${money(i.price)}, thành ${money(revenue(d,i.id))}</div>
+  <div class="row"><input class="num q" inputmode="numeric" placeholder="Số lượng" aria-label="Số lượng"><button class="p" data-a="add">+ Thêm</button><button data-a="sub">− Bớt</button><button data-a="back">Đem về</button></div>
+  <details><summary class="muted">Sửa giá, xóa</summary><div class="row"><input class="num np" inputmode="decimal" placeholder="Giá mới" aria-label="Giá mới"><button data-a="price">Sửa giá</button><button data-a="del">Xóa</button></div></details></div>`).join('')||'<p>Chưa có mặt hàng nào. Thêm mặt hàng đầu tiên ở ô phía trên.</p>';
+  $('#hist').innerHTML=d.log.map((e,k)=>`<div class="item row"><span class="grow"><b>${esc(e.n)}</b><br><span class="muted">${e.at?new Date(e.at).toLocaleTimeString('vi-VN'):'Đầu ngày'}, ${TYPE[e.t]} ${e.q}</span></span><button data-undo="${k}">Hủy</button></div>`).reverse().join('')||'<p>Ngày này chưa có thay đổi.</p>';
+  const ids=[...new Set(d.log.map(e=>e.i))];
+  $('#sum').innerHTML='<table><tr><th>Hàng</th><th>Số bán</th><th>Giá</th><th>Tiền</th></tr>'+ids.filter(id=>qty(d,id)).map(id=>{const e=d.log.filter(e=>e.i===id).pop();return `<tr><td>${esc(e.n)}${ok()&&!items.some(x=>x.id===id)?` <button data-drop="${esc(id)}">Bỏ (đã xóa)</button>`:''}</td><td>${qty(d,id)}</td><td>${money(e.p)}</td><td>${money(revenue(d,id))}</td></tr>`}).join('')+'</table>';
+  for(const k of ['extra','cash']){const el=$('#'+k);if(document.activeElement!==el)el.value=d[k]??'';el.disabled=!ok()}
+  const must=revenue(d)+(num(d.extra)||0),c=num(d.cash);
+  $('#diff').textContent='Phải có '+money(must)+(isNaN(c)?'.':c===must?'. Tiền khớp.':'. '+(c>must?'Dư ':'Thiếu ')+money(Math.abs(c-must))+'.');
+  $('#days').innerHTML='<table><tr><th>Ngày</th><th>Tiền hàng</th></tr>'+Object.values(days).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<tr><td><button data-day="${esc(x.date)}">${esc(x.date.split('-').reverse().join('/'))}</button></td><td>${money(revenue(x))}</td></tr>`).join('')+'</table>';
+}
+
+$('#add').onclick=()=>{
+  const name=$('#nName').value.trim(),price=num($('#nPrice').value),q=num($('#nQty').value)||0;
+  if(!name||!(price>=0)||q<0){$('#msg').textContent='Nhập tên hàng, giá và số lượng không âm.';return}
+  if(items.some(i=>i.name.toLowerCase()===name.toLowerCase())){$('#msg').textContent='Mặt hàng này đã có.';return}
+  const id='h'+Date.now().toString(36);
+  items=[...items,{id,name,price}];saveItems();
+  if(q) record(id,'add',q);
+  ['#nName','#nPrice','#nQty'].forEach(s=>$(s).value='');render();
+};
+document.body.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.tab){tab(b.dataset.tab);return}
+  if(b.dataset.day){date=$('#date').value=b.dataset.day;render();return}
+  if(!ok())return;
+  if(b.dataset.drop){drop(date,b.dataset.drop);render();return}
+  if(b.dataset.undo){const d=day();const log=d.log.filter((_,k)=>k!=b.dataset.undo),x={...d,log};if(qty(x,d.log[b.dataset.undo].i)<0){$('#msg').textContent='Hãy hủy lần bớt trước, rồi mới hủy lần thêm này.';return}saveDay(x);render();return}
+  const a=b.dataset.a;if(!a)return;
+  const box=b.closest('.item'),id=box.dataset.id,it=items.find(x=>x.id===id);
+  if(a==='price'){
+    const v=num(box.querySelector('.np').value);
+    if(!(v>=0)){$('#msg').textContent='Gõ giá mới (nghìn đồng) vào ô "Giá mới", rồi bấm Sửa giá.';return}
+    items=items.map(x=>x.id===id?{...x,price:v}:x);saveItems();
+    const d=day();if(d.log.some(e=>e.i===id))saveDay({...d,log:d.log.map(e=>e.i===id?{...e,p:v}:e)});
+    $('#msg').textContent='Đã đổi giá '+it.name+'.';render();
+  }else if(a==='del'){
+    if(b.textContent!=='Bấm lần nữa để xóa'){b.textContent='Bấm lần nữa để xóa';return}
+    items=items.filter(x=>x.id!==id);saveItems();
+    for(const k of new Set([date,today]))drop(k,id);
+    render();
+  }else{record(id,a,num(box.querySelector('.q').value))}
+});
+for(const k of ['extra','cash'])$('#'+k).onchange=e=>{if(ok()){saveDay({...day(),[k]:e.target.value});render()}};
+function tab(t){for(const s of ['ban','su','tk'])$('#'+s).hidden=s!==t;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t))}
+$('#date').value=date;$('#date').onchange=e=>{date=e.target.value||today;clamp();render()};
+function clamp(){if(date<oldest){date=$('#date').value=oldest;$('#msg').textContent='Trang chỉ hiện 60 ngày bán gần nhất.'}}
+$('#find').oninput=render;
+tab('ban');render();
+setInterval(()=>{const t=localDay();if(t!==today){if(date===today)date=$('#date').value=t;today=t;render()}},30000);
+
+(async()=>{
+  db=await supaDb('can-tin-pickleball');
+  if(!db){$('#msg').textContent='Không kết nối được nơi lưu sổ. Hãy mở trang trên claude.ai và đăng nhập.';return}
+  const slow=setTimeout(()=>{if(!ok())$('#msg').textContent='Chưa tải được dữ liệu, vui lòng chờ.'},10000);
+  const got=(k,m)=>{if(!m.fromCache)ready[k]=true;if(ok()){clearTimeout(slow);if(!$('#msg').textContent.startsWith('Chưa lưu'))$('#msg').textContent=''}};
+  const fail=()=>{ready={c:false,d:false};$('#msg').textContent='Mất kết nối với sổ. Hãy tải lại trang.';render()};
+  db.doc('shop/catalog').onSnapshot(s=>{if(!dirty['shop/catalog'])items=s.exists?JSON.parse(JSON.stringify(s.data().items)):[];got('c',s.metadata);render()},fail);
+  db.collection('days').orderBy('date','desc').limit(60).onSnapshot(q=>{
+    const next={};q.docs.forEach(x=>next[x.id]=JSON.parse(JSON.stringify(x.data())));
+    for(const p in dirty)if(dirty[p]&&p.startsWith('days/'))next[p.slice(5)]=days[p.slice(5)];
+    days=next;oldest=q.docs.length===60?q.docs[59].id:'';$('#date').min=oldest;clamp();got('d',q.metadata);render();
+  },fail);
+})();
+</script></body></html>

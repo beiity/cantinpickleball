@@ -62,7 +62,7 @@ async function supaDb(store){
     const [email,pass]=box.querySelectorAll('input');
     await new Promise(done=>box.querySelector('button').onclick=async()=>{
       const {error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
-      if(error)box.querySelector('p').textContent='Sai email hoặc mật khẩu, hoặc mất mạng.';else{box.remove();done()}
+      if(error)box.querySelector('p').textContent=error.message;else{box.remove();done()}
     });
   }
   const out=document.createElement('button');out.textContent='Đăng xuất';

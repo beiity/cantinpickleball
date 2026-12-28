@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8">
+<html lang="vi" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sổ bán hàng - Căn tin pickleball</title>
 <meta name="claude:search" content="Sổ quản lý hàng hóa cho tiệm tạp hóa. Thêm mặt hàng và giá, ghi nhập, bán, bớt trong ngày, xem lịch sử và tổng tiền bán mỗi ngày.">
@@ -26,6 +26,22 @@ nav{display:flex;gap:4px;margin-top:12px}nav button{flex:1}nav button[aria-selec
 .wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--rule);padding:6px 4px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
 #msg{color:var(--red);min-height:22px}
 [hidden]{display:none!important}
+/* giao diện to, sáng */
+:root{--bg:#f4f6fb;--ink:#111a33;--blue:#1d45c0;--rule:#b9c6e2;--red:#a8142c;--card:#fff}
+body{font-size:19px}main{padding:14px}h1{font-size:30px}h2{font-size:23px}
+input,button{font-size:19px;min-height:54px;border-width:2px;border-radius:12px;touch-action:manipulation}
+.muted{font-size:17px;opacity:.85}summary{min-height:44px;padding-top:10px}
+nav button{font-size:18px;padding:8px 2px}nav button[aria-selected=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.newrow{grid-template-columns:1fr 1fr auto;gap:8px}.newrow #nName{grid-column:1/-1}
+.item{background:var(--card);border:2px solid var(--rule);border-radius:16px;padding:14px;margin-top:14px}
+.item header{font-size:23px}.item header span b{font-size:32px;color:var(--blue)}
+.item header+.muted{margin:4px 0 10px}
+.item[data-id]>.row{display:grid;grid-template-columns:repeat(3,1fr)}.item[data-id]>.row .q{grid-column:1/-1;width:100%}
+button[data-a=add]{background:#146c36;border-color:#146c36;color:#fff}
+button[data-a=sub]{background:#ffd9a8;border-color:#b85c00;color:#4a2500}
+button[data-a=back]{background:#dbe6ff;border-color:var(--blue);color:#102a78}
+table{font-size:17px}.total b{font-size:34px}
+#nName,.item header>b,#hist .grow>b,#sum td:first-child{text-transform:uppercase}#nName::placeholder{text-transform:none}
 </style></head><body><main>
 <div class="row"><h1 class="grow">Căn tin pickleball</h1><input type="date" id="date" aria-label="Ngày"></div>
 <div id="msg" role="status">Đang mở sổ…</div>
@@ -62,7 +78,7 @@ async function supaDb(store){
     const [email,pass]=box.querySelectorAll('input');
     await new Promise(done=>box.querySelector('button').onclick=async()=>{
       const {error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
-      if(error)box.querySelector('p').textContent=error.message;else{box.remove();done()}
+      if(error)box.querySelector('p').textContent='Sai email hoặc mật khẩu, hoặc mất mạng.';else{box.remove();done()}
     });
   }
   const out=document.createElement('button');out.textContent='Đăng xuất';
@@ -157,7 +173,7 @@ function render(){
 }
 
 $('#add').onclick=()=>{
-  const name=$('#nName').value.trim(),price=num($('#nPrice').value),q=num($('#nQty').value)||0;
+  const name=$('#nName').value.trim().toLocaleUpperCase('vi'),price=num($('#nPrice').value),q=num($('#nQty').value)||0;
   if(!name||!(price>=0)||q<0){$('#msg').textContent='Nhập tên hàng, giá và số lượng không âm.';return}
   if(items.some(i=>i.name.toLowerCase()===name.toLowerCase())){$('#msg').textContent='Mặt hàng này đã có.';return}
   const id='h'+Date.now().toString(36);

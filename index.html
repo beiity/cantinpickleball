@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi" data-theme="light"><head><meta charset="utf-8">
+<html lang="vi" class="nv"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sổ bán hàng - Căn tin pickleball</title>
 <meta name="claude:search" content="Sổ quản lý hàng hóa cho tiệm tạp hóa. Thêm mặt hàng và giá, ghi nhập, bán, bớt trong ngày, xem lịch sử và tổng tiền bán mỗi ngày.">
@@ -26,8 +26,7 @@ nav{display:flex;gap:4px;margin-top:12px}nav button{flex:1}nav button[aria-selec
 .wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--rule);padding:6px 4px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
 #msg{color:var(--red);min-height:22px}
 [hidden]{display:none!important}
-/* giao diện to, sáng */
-:root{--bg:#f4f6fb;--ink:#111a33;--blue:#1d45c0;--rule:#b9c6e2;--red:#a8142c;--card:#fff}
+:root,:root[data-theme=dark],:root:not([data-theme=light]){--bg:#f4f6fb;--ink:#111a33;--blue:#1d45c0;--rule:#b9c6e2;--red:#a8142c;--card:#fff;color-scheme:light}
 body{font-size:19px}main{padding:14px}h1{font-size:30px}h2{font-size:23px}
 input,button{font-size:19px;min-height:54px;border-width:2px;border-radius:12px;touch-action:manipulation}
 .muted{font-size:17px;opacity:.85}summary{min-height:44px;padding-top:10px}
@@ -35,13 +34,14 @@ nav button{font-size:18px;padding:8px 2px}nav button[aria-selected=true]{backgro
 .newrow{grid-template-columns:1fr 1fr auto;gap:8px}.newrow #nName{grid-column:1/-1}
 .item{background:var(--card);border:2px solid var(--rule);border-radius:16px;padding:14px;margin-top:14px}
 .item header{font-size:23px}.item header span b{font-size:32px;color:var(--blue)}
-.item header+.muted{margin:4px 0 10px}
 .item[data-id]>.row{display:grid;grid-template-columns:repeat(3,1fr)}.item[data-id]>.row .q{grid-column:1/-1;width:100%}
 button[data-a=add]{background:#146c36;border-color:#146c36;color:#fff}
 button[data-a=sub]{background:#ffd9a8;border-color:#b85c00;color:#4a2500}
 button[data-a=back]{background:#dbe6ff;border-color:var(--blue);color:#102a78}
 table{font-size:17px}.total b{font-size:34px}
 #nName,.item header>b,#hist .grow>b,#sum td:first-child{text-transform:uppercase}#nName::placeholder{text-transform:none}
+#ban>h2{font-size:18px;margin:12px 0 6px}.newrow{gap:6px}.newrow input,.newrow button{min-height:42px;font-size:16px;padding:4px 10px;border-radius:8px}#ban>p.muted{font-size:13px;margin:4px 0 8px}.item[data-id]>.row button{font-size:17px;padding:6px 4px}
+.nv .chu,.nv [data-tab=tk],.nv #tk{display:none!important}
 </style></head><body><main>
 <div class="row"><h1 class="grow">Căn tin pickleball</h1><input type="date" id="date" aria-label="Ngày"></div>
 <div id="msg" role="status">Đang mở sổ…</div>
@@ -49,7 +49,7 @@ table{font-size:17px}.total b{font-size:34px}
 
 <section id="ban">
 <h2>Thêm mặt hàng mới</h2>
-<div class="newrow"><input id="nName" placeholder="Tên hàng" aria-label="Tên hàng"><input id="nPrice" inputmode="decimal" placeholder="Giá" aria-label="Giá (nghìn đồng)"><input id="nQty" inputmode="numeric" placeholder="Số lấy" aria-label="Số lấy"><button class="p" id="add">Thêm</button></div>
+<div class="newrow"><input id="nName" placeholder="Tên hàng" aria-label="Tên hàng"><input id="nPrice" inputmode="decimal" placeholder="Giá" aria-label="Giá (nghìn đồng)"><input id="nQty" inputmode="numeric" placeholder="Số lượng" aria-label="Số lượng"><button class="p" id="add">Thêm</button></div>
 <p class="muted">Giá tính theo nghìn đồng như trong vở: gõ 30 là 30.000 ₫.</p>
 <input id="find" placeholder="Tìm mặt hàng" style="width:100%">
 <div id="list"></div>
@@ -73,11 +73,11 @@ async function supaDb(store){
   if(!(await sb.auth.getSession()).data.session){
     const box=document.createElement('div');
     box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:20;display:grid;place-content:center;gap:8px;padding:24px';
-    box.innerHTML='<h2>Đăng nhập</h2><input type="email" placeholder="Email"><input type="password" placeholder="Mật khẩu"><button class="p">Đăng nhập</button><p></p>';
+    box.innerHTML='<h2>Đăng nhập</h2><input type="text" placeholder="Tên đăng nhập" autocapitalize="none" autocomplete="username"><input type="password" placeholder="Mật khẩu"><button class="p">Đăng nhập</button><p></p>';
     document.body.append(box);
     const [email,pass]=box.querySelectorAll('input');
     await new Promise(done=>box.querySelector('button').onclick=async()=>{
-      const {error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
+      const {error}=await sb.auth.signInWithPassword({email:(u=>u.includes('@')?u:u+'@cantin.local')(email.value.trim().toLowerCase()),password:pass.value});
       if(error)box.querySelector('p').textContent='Sai email hoặc mật khẩu, hoặc mất mạng.';else{box.remove();done()}
     });
   }
@@ -86,6 +86,7 @@ async function supaDb(store){
   document.querySelector('main').append(out);
   const me=await sb.from('members').select('store');
   if(me.error||!me.data.some(m=>m.store===store||m.store==='*')){msg('Tài khoản này chưa được cấp quyền cho sổ này.');return new Promise(()=>{})}
+  document.documentElement.classList.toggle('nv',!me.data.some(m=>m.store==='*'));
   const cache={},subs=[],meta={fromCache:false};
   const emit=()=>subs.forEach(f=>f());
   const load=async()=>{
@@ -107,6 +108,7 @@ async function supaDb(store){
   };
 }
 
+
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=k=>Math.round(k*1000).toLocaleString('vi-VN')+' ₫';
@@ -114,15 +116,22 @@ const num=v=>{const s=String(v).trim().replace(',','.');return s===''?NaN:Number
 const localDay=()=>{const n=new Date();return [n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
 let today=localDay();
 let db,oldest='',items=[],days={},date=today,ready={c:false,d:false},dirty={},chain=Promise.resolve();
-const TYPE={carry:'Còn từ hôm trước',back:'Đem về',add:'Lấy thêm',sub:'Bỏ bớt',sold:'Bán',init:'Tồn đầu (bản cũ, không tính)',in:'Nhập (bản cũ, không tính)',out:'Bớt (bản cũ, không tính)'};
+const TYPE={carry:'Còn từ hôm trước',back:'Đem về mai',add:'Lấy thêm',sub:'Đem về luôn',sold:'Bán',init:'Tồn đầu (bản cũ, không tính)',in:'Nhập (bản cũ, không tính)',out:'Bớt (bản cũ, không tính)'};
 const sign=t=>t==='add'||t==='sold'||t==='carry'?1:t==='sub'||t==='back'?-1:0;
 // Đầu ngày mới: số "Đem về" của ngày bán gần nhất được chuyển sang
-function carry(){
+function carry(date){
   const k=Object.keys(days).filter(k=>k<date&&days[k].log.length).sort().pop();
   if(!k)return [];
   return items.map(i=>({i:i.id,n:i.name,t:'carry',q:days[k].log.reduce((a,e)=>a+(e.i===i.id&&e.t==='back'?e.q:0),0),p:i.price,at:0})).filter(e=>e.q>0);
 }
-const day=()=>{const d=days[date]||{date,log:[],extra:'',cash:''};return date>=today&&!d.log.length?{...d,log:carry()}:d};
+const nextDay=()=>{const [y,m,d]=today.split('-').map(Number),n=new Date(y,m-1,d+1);return [n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
+// Ngày ghi trước (pre) chỉ lưu phần nhập thêm; số đem về mai luôn được tính lại
+function dayOf(k){
+  const d=days[k]||{date:k,log:[],extra:'',cash:''};
+  if(d.pre)return {...d,log:[...carry(k),...d.log]};
+  return k>=today&&!d.log.length?{...d,log:carry(k)}:d;
+}
+const day=()=>dayOf(date);
 const ok=()=>ready.c&&ready.d;
 
 function save(path,data){
@@ -133,7 +142,13 @@ function save(path,data){
     .then(()=>{dirty[path]--});
 }
 const saveItems=()=>save('shop/catalog',{items});
-function saveDay(d){if(d.date>today){$('#msg').textContent='Ngày này chưa đến nên chỉ xem trước, chưa ghi được.';return}days[d.date]=d;save('days/'+d.date,d)}
+function saveDay(d){
+  if(d.date>nextDay()){$('#msg').textContent='Chỉ ghi trước được cho ngày mai.';return}
+  const x={...d};delete x.pre;
+  if(x.date>today){x.pre=true;x.log=x.log.filter(e=>e.t!=='carry')}
+  days[x.date]=x;save('days/'+x.date,x);
+}
+function patch(k,log){days[k]={...days[k],log};save('days/'+k,days[k])}
 
 const qty=(d,id)=>d.log.reduce((a,e)=>a+(e.i===id?sign(e.t)*e.q:0),0);
 const revenue=(d,id)=>d.log.reduce((a,e)=>a+(!id||e.i===id?sign(e.t)*e.q*e.p:0),0);
@@ -151,7 +166,7 @@ function record(id,t,q){
 
 function drop(k,id){
   const d=days[k];
-  if(d&&d.log.some(e=>e.i===id))saveDay({...d,log:d.log.filter(e=>e.i!==id)});
+  if(d&&d.log.some(e=>e.i===id))patch(k,d.log.filter(e=>e.i!==id));
 }
 
 function render(){
@@ -159,17 +174,17 @@ function render(){
   $('#total').textContent=money(revenue(d));
   $('#add').disabled=!ok();
   $('#list').innerHTML=items.filter(i=>i.name.toLowerCase().includes(f)).map(i=>`
-  <div class="item" data-id="${esc(i.id)}"><header><b>${esc(i.name)}</b><span>Bán <b>${qty(d,i.id)}</b></span></header>
-  <div class="muted">${formula(d,i.id)?formula(d,i.id)+' = '+qty(d,i.id)+', ':''}giá ${money(i.price)}, thành ${money(revenue(d,i.id))}</div>
-  <div class="row"><input class="num q" inputmode="numeric" placeholder="Số lượng" aria-label="Số lượng"><button class="p" data-a="add">+ Thêm</button><button data-a="sub">− Bớt</button><button data-a="back">Đem về</button></div>
+  <div class="item" data-id="${esc(i.id)}"><header><b>${esc(i.name)}</b><span class="chu">Bán <b>${qty(d,i.id)}</b></span></header>
+  <div class="muted"><span class="chu">${formula(d,i.id)?formula(d,i.id)+' = '+qty(d,i.id)+', ':''}</span>giá ${money(i.price)}<span class="chu">, thành ${money(revenue(d,i.id))}</span></div>
+  <div class="row"><input class="num q" inputmode="numeric" placeholder="Số lượng" aria-label="Số lượng"><button class="p" data-a="add">+ Thêm</button><button data-a="sub">Đem về luôn</button><button data-a="back">Đem về mai</button></div>
   <details><summary class="muted">Sửa giá, xóa</summary><div class="row"><input class="num np" inputmode="decimal" placeholder="Giá mới" aria-label="Giá mới"><button data-a="price">Sửa giá</button><button data-a="del">Xóa</button></div></details></div>`).join('')||'<p>Chưa có mặt hàng nào. Thêm mặt hàng đầu tiên ở ô phía trên.</p>';
-  $('#hist').innerHTML=d.log.map((e,k)=>`<div class="item row"><span class="grow"><b>${esc(e.n)}</b><br><span class="muted">${e.at?new Date(e.at).toLocaleTimeString('vi-VN'):'Đầu ngày'}, ${TYPE[e.t]} ${e.q}</span></span><button data-undo="${k}">Hủy</button></div>`).reverse().join('')||'<p>Ngày này chưa có thay đổi.</p>';
+  $('#hist').innerHTML=d.log.map((e,k)=>`<div class="item row"><span class="grow"><b>${esc(e.n)}</b><br><span class="muted">${e.at?new Date(e.at).toLocaleTimeString('vi-VN'):'Đầu ngày'}, ${TYPE[e.t]} ${e.q}</span></span>${e.t==='carry'&&date>today?'':`<button data-undo="${k}">Hủy</button>`}</div>`).reverse().join('')||'<p>Ngày này chưa có thay đổi.</p>';
   const ids=[...new Set(d.log.map(e=>e.i))];
   $('#sum').innerHTML='<table><tr><th>Hàng</th><th>Số bán</th><th>Giá</th><th>Tiền</th></tr>'+ids.filter(id=>qty(d,id)).map(id=>{const e=d.log.filter(e=>e.i===id).pop();return `<tr><td>${esc(e.n)}${ok()&&!items.some(x=>x.id===id)?` <button data-drop="${esc(id)}">Bỏ (đã xóa)</button>`:''}</td><td>${qty(d,id)}</td><td>${money(e.p)}</td><td>${money(revenue(d,id))}</td></tr>`}).join('')+'</table>';
   for(const k of ['extra','cash']){const el=$('#'+k);if(document.activeElement!==el)el.value=d[k]??'';el.disabled=!ok()}
   const must=revenue(d)+(num(d.extra)||0),c=num(d.cash);
   $('#diff').textContent='Phải có '+money(must)+(isNaN(c)?'.':c===must?'. Tiền khớp.':'. '+(c>must?'Dư ':'Thiếu ')+money(Math.abs(c-must))+'.');
-  $('#days').innerHTML='<table><tr><th>Ngày</th><th>Tiền hàng</th></tr>'+Object.values(days).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<tr><td><button data-day="${esc(x.date)}">${esc(x.date.split('-').reverse().join('/'))}</button></td><td>${money(revenue(x))}</td></tr>`).join('')+'</table>';
+  $('#days').innerHTML='<table><tr><th>Ngày</th><th>Tiền hàng</th></tr>'+Object.keys(days).filter(k=>k<=today).sort().reverse().map(dayOf).map(x=>`<tr><td><button data-day="${esc(x.date)}">${esc(x.date.split('-').reverse().join('/'))}</button></td><td>${money(revenue(x))}</td></tr>`).join('')+'</table>';
 }
 
 $('#add').onclick=()=>{
@@ -187,7 +202,7 @@ document.body.addEventListener('click',ev=>{
   if(b.dataset.day){date=$('#date').value=b.dataset.day;render();return}
   if(!ok())return;
   if(b.dataset.drop){drop(date,b.dataset.drop);render();return}
-  if(b.dataset.undo){const d=day();const log=d.log.filter((_,k)=>k!=b.dataset.undo),x={...d,log};if(qty(x,d.log[b.dataset.undo].i)<0){$('#msg').textContent='Hãy hủy lần bớt trước, rồi mới hủy lần thêm này.';return}saveDay(x);render();return}
+  if(b.dataset.undo){const d=day();const log=d.log.filter((_,k)=>k!=b.dataset.undo),x={...d,log};if(qty(x,d.log[b.dataset.undo].i)<0){$('#msg').textContent='Hãy hủy lần đem về trước, rồi mới hủy lần thêm này.';return}saveDay(x);render();return}
   const a=b.dataset.a;if(!a)return;
   const box=b.closest('.item'),id=box.dataset.id,it=items.find(x=>x.id===id);
   if(a==='price'){
@@ -195,11 +210,12 @@ document.body.addEventListener('click',ev=>{
     if(!(v>=0)){$('#msg').textContent='Gõ giá mới (nghìn đồng) vào ô "Giá mới", rồi bấm Sửa giá.';return}
     items=items.map(x=>x.id===id?{...x,price:v}:x);saveItems();
     const d=day();if(d.log.some(e=>e.i===id))saveDay({...d,log:d.log.map(e=>e.i===id?{...e,p:v}:e)});
+    const m=nextDay();if(date!==m&&days[m]&&days[m].log.some(e=>e.i===id))patch(m,days[m].log.map(e=>e.i===id?{...e,p:v}:e));
     $('#msg').textContent='Đã đổi giá '+it.name+'.';render();
   }else if(a==='del'){
     if(b.textContent!=='Bấm lần nữa để xóa'){b.textContent='Bấm lần nữa để xóa';return}
     items=items.filter(x=>x.id!==id);saveItems();
-    for(const k of new Set([date,today]))drop(k,id);
+    for(const k of new Set([date,today,nextDay()]))drop(k,id);
     render();
   }else{record(id,a,num(box.querySelector('.q').value))}
 });
